@@ -6808,3 +6808,113 @@ button.cat-card { width: 100%; padding: 0; font: inherit; color: inherit; text-a
   }
 }
 
+/* ==========================================================
+   BrainTech navigation dropdown theme — clean white variant
+   ========================================================== */
+
+.bt-panel {
+  background: #ffffff;
+  color: #25283a;
+  border: 1px solid #e7e8ef;
+  border-top: 2px solid #e11d48;
+  box-shadow: 0 22px 55px rgba(25, 29, 45, 0.16);
+}
+
+.bt-panel-title {
+  color: #e11d48;
+}
+
+.bt-coltitle {
+  color: #25283a;
+  border-bottom-color: #eceef3;
+}
+
+.bt-coltitle:hover {
+  color: #e11d48;
+}
+
+.bt-prod {
+  color: #25283a;
+}
+
+.bt-prod:hover {
+  background: #fff4f5;
+}
+
+.bt-prod img {
+  background: #f5f6fa;
+  border: 1px solid #eef0f4;
+}
+
+.bt-prod b {
+  color: #343748;
+}
+
+.bt-prod em {
+  color: #e11d48;
+}
+
+.bt-card {
+  background: #ffffff;
+  border-color: #e8eaf0;
+  box-shadow: 0 3px 12px rgba(25, 29, 45, 0.04);
+}
+
+.bt-card:hover {
+  border-color: #f2a1aa;
+  box-shadow: 0 12px 26px rgba(225, 29, 72, 0.10);
+}
+
+.bt-card-img {
+  background: #f6f7fa;
+}
+
+.bt-card b {
+  color: #303344;
+}
+
+.bt-card-price {
+  color: #e11d48;
+}
+
+.bt-card-price del {
+  color: #9699a6;
+}
+
+.bt-browse-list {
+  background: #f8f9fc;
+  border-right-color: #e8eaf0;
+}
+
+.bt-browse-list a {
+  color: #4b5061;
+}
+
+.bt-browse-list a span {
+  color: #e11d48;
+}
+
+.bt-browse-list a:hover,
+.bt-browse-list a.active {
+  background: #fff0f2;
+  color: #c91e3d;
+}
+
+.bt-browse-products {
+  background: #ffffff;
+}
+
+.bt-viewall {
+  background: #e11d48;
+  color: #ffffff;
+}
+
+.bt-viewall:hover {
+  background: #be123c;
+}
+
+@media (max-width: 900px) {
+  .bt-panel {
+    background: #ffffff;
+  }
+}
