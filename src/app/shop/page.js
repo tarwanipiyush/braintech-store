@@ -551,9 +551,30 @@ function applyCategoryFilters() {
     );
   }
 
-  function addProduct(product) {
-    addToCart(product);
+ function getProductStock(product) {
+  return Math.max(
+    0,
+    Number(product.stockQuantity ?? product.stock_quantity ?? 0)
+  );
+}
+
+function addProduct(product) {
+  const stock = getProductStock(product);
+
+  if (stock <= 0) {
+    return;
   }
+
+  const inCart = cart.find(
+    (item) => Number(item.id) === Number(product.id)
+  );
+
+  if (inCart && Number(inCart.quantity) >= stock) {
+    return;
+  }
+
+  addToCart(product);
+}
 
   function toggleWishlist(id) {
     const next = wishlist.includes(id)
@@ -1260,47 +1281,65 @@ return (
                 ))}
               </ul>
 
-              {(() => {
-                const inCart = cart.find(
-                  (item) => item.id === quickView.id
-                );
+             {(() => {
+  const stock = getProductStock(quickView);
 
-                return inCart ? (
-                  <div className="modal-quantity-row">
-                    <span>{inCart.quantity} in your cart</span>
-                    <div className="card-quantity-control">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateQuantity(
-                            quickView.id,
-                            inCart.quantity - 1
-                          )
-                        }
-                        aria-label="Decrease quantity"
-                      >
-                        −
-                      </button>
-                      <b>{inCart.quantity}</b>
-                      <button
-                        type="button"
-                        onClick={() => addProduct(quickView)}
-                        aria-label="Increase quantity"
-                      >
-                        ＋
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    className="add-cart-button"
-                    onClick={() => addProduct(quickView)}
-                  >
-                    ＋ Add to cart
-                  </button>
-                );
-              })()}
+  const inCart = cart.find(
+    (item) => Number(item.id) === Number(quickView.id)
+  );
+
+  if (!stock) {
+    return (
+      <div className="modal-quantity-row">
+        <span>Out of Stock</span>
+
+        {inCart && (
+          <span>{inCart.quantity} already in your cart</span>
+        )}
+      </div>
+    );
+  }
+
+  return inCart ? (
+    <div className="modal-quantity-row">
+      <span>{inCart.quantity} in your cart</span>
+
+      <div className="card-quantity-control">
+        <button
+          type="button"
+          onClick={() =>
+            updateQuantity(
+              quickView.id,
+              inCart.quantity - 1
+            )
+          }
+          aria-label="Decrease quantity"
+        >
+          −
+        </button>
+
+        <b>{inCart.quantity}</b>
+
+        <button
+          type="button"
+          onClick={() => addProduct(quickView)}
+          disabled={Number(inCart.quantity) >= stock}
+          aria-label="Increase quantity"
+        >
+          ＋
+        </button>
+      </div>
+    </div>
+  ) : (
+    <button
+      type="button"
+      className="add-cart-button"
+      onClick={() => addProduct(quickView)}
+    >
+      ＋ Add to cart
+    </button>
+  );
+})()}
 
               <Link
                 className="modal-product-link"
