@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -10,7 +11,6 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useCart } from "@/context/CartContext";
-import { categories, products } from "@/data/products";
 import { createClient } from "@/lib/supabase/client";
 
 /* Pages that use their own layout and should not show the store header. */
@@ -29,14 +29,77 @@ const COMPONENT_CATEGORIES = [
   "SSD",
 ];
 
+const CATEGORY_ORDER = [
+  "Processors",
+  "Motherboards",
+  "Graphic Cards",
+  "PC Cabinet",
+  "Power Supply",
+  "CPU Cooler",
+  "RAM",
+  "SSD",
+  "Mouse",
+  "Keyboards",
+  "Headphones",
+  "Mousepad",
+  "Monitors",
+  "Laptops",
+  "PC Builds",
+];
+
 const money = (value) =>
   `₹${new Intl.NumberFormat("en-IN").format(value ?? 0)}`;
 
 const shopLink = (params) =>
   `/shop?${new URLSearchParams(params).toString()}`;
 
-const byCategory = (name) =>
-  products.filter((product) => product.category === name);
+/* ---------- Product normalization ---------- */
+
+const inferBrand = (name = "") => {
+  const firstWord = name.trim().split(/\s+/)[0] || "";
+
+  const ignoredWords = [
+    "THE",
+    "GAMING",
+    "CUSTOM",
+    "BUILT",
+    "FEATURED",
+  ];
+
+  if (
+    firstWord === firstWord.toUpperCase() &&
+    /^[A-Z0-9-]+$/.test(firstWord) &&
+    firstWord.length >= 2 &&
+    !ignoredWords.includes(firstWord)
+  ) {
+    return firstWord;
+  }
+
+  return "";
+};
+
+const toBoolean = (value) =>
+  value === true || value === 1 || value === "1";
+
+const normalizeProduct = (item) => ({
+  ...item,
+  id: item.id,
+  name: item.name,
+  brand: item.brand || inferBrand(item.name),
+  category: item.category || "",
+  price: Number(item.price) || 0,
+  oldPrice: Number(item.compare_at_price) || 0,
+  image: item.image_url || item.image || "/placeholder.png",
+  stockQuantity: Math.max(0, Number(item.stock_quantity) || 0),
+  isActive: toBoolean(item.is_active),
+  isSpecialOffer: toBoolean(item.is_special_offer),
+});
+
+const byCategory = (list, name) =>
+  list.filter(
+    (product) =>
+      product.category.toLowerCase() === name.toLowerCase()
+  );
 
 const discount = (product) => {
   if (!product.oldPrice || product.oldPrice <= product.price) return 0;
@@ -70,10 +133,13 @@ function readWishlistRaw() {
 
 /* ---------- Dropdown content ---------- */
 
-function buildMenus() {
+function buildMenus(catalogue) {
+ const availableProducts = catalogue.filter(
+  (product) => product.isActive
+);
   const groups = new Map();
 
-  byCategory("PC Builds").forEach((product) => {
+  byCategory(availableProducts, "PC Builds").forEach((product) => {
     const name = product.name.includes(" — ")
       ? product.name.split(" — ")[0]
       : "Featured builds";
@@ -111,7 +177,7 @@ function buildMenus() {
     Streaming: {
       kind: "cards",
       title: "Streaming-ready PCs",
-      items: products
+      items: availableProducts
         .filter((product) => /streaming/i.test(product.name))
         .slice(0, 4),
       viewAll: {
@@ -125,7 +191,7 @@ function buildMenus() {
       columns: GAMING_CATEGORIES.map((name) => ({
         title: name,
         href: shopLink({ category: name }),
-        items: byCategory(name).slice(0, 3),
+        items: byCategory(availableProducts, name).slice(0, 3),
       })),
       viewAll: {
         label: "View all gaming gear",
@@ -138,7 +204,7 @@ function buildMenus() {
       columns: COMPONENT_CATEGORIES.map((name) => ({
         title: name,
         href: shopLink({ category: name }),
-        items: byCategory(name).slice(0, 3),
+        items: byCategory(availableProducts, name).slice(0, 3),
       })),
       viewAll: {
         label: "View all components",
@@ -158,7 +224,7 @@ function buildMenus() {
     Monitors: {
       kind: "cards",
       title: "Gaming & creator monitors",
-      items: byCategory("Monitors").slice(0, 4),
+      items: byCategory(availableProducts, "Monitors").slice(0, 4),
       viewAll: {
         label: "View all monitors",
         href: shopLink({ category: "Monitors" }),
@@ -167,9 +233,10 @@ function buildMenus() {
 
     "Special Offers": {
       kind: "cards",
-      title: "Biggest price drops",
+      title: "Special offers",
       badge: true,
-      items: [...products]
+      items: availableProducts
+        .filter((product) => product.isSpecialOffer)
         .sort((a, b) => discount(b) - discount(a))
         .slice(0, 4),
       viewAll: {
@@ -194,6 +261,10 @@ function ProductRow({ product, onNavigate }) {
       <span>
         <b>{product.name}</b>
         <em>{money(product.price)}</em>
+
+        {product.stockQuantity <= 0 && (
+          <small className="bt-stock-out">Out of Stock</small>
+        )}
       </span>
     </Link>
   );
@@ -208,12 +279,16 @@ function ProductCard({ product, badge, onNavigate }) {
     >
       <span className="bt-card-img">
         <img src={product.image} alt={product.name} loading="lazy" />
+
         {badge && discount(product) > 0 && (
           <i>-{discount(product)}%</i>
         )}
       </span>
 
       <b>{product.name}</b>
+      {product.stockQuantity <= 0 && (
+  <small className="bt-stock-out">Out of Stock</small>
+)}
 
       <span className="bt-card-price">
         {money(product.price)}{" "}
@@ -240,74 +315,162 @@ function ViewAll({ link, onNavigate }) {
 function Panel({ menu, onNavigate }) {
   if (!menu) return null;
 
-  if (menu.kind === "columns") {
-    return (
-      <>
-        <div className="bt-cols">
-          {menu.columns.map((column) => (
-            <div key={column.title} className="bt-col">
-              <Link
-                href={column.href}
-                className="bt-coltitle"
-                onClick={onNavigate}
-              >
-                {column.title} <span>→</span>
-              </Link>
-
-              {column.items.map((product) => (
-                <ProductRow
-                  key={product.id}
-                  product={product}
-                  onNavigate={onNavigate}
-                />
-              ))}
-            </div>
-          ))}
-        </div>
-
-        <ViewAll link={menu.viewAll} onNavigate={onNavigate} />
-      </>
-    );
-  }
+  const columns =
+    menu.kind === "columns"
+      ? menu.columns
+      : [
+          {
+            title: menu.title,
+            href: menu.viewAll.href,
+            items: menu.items || [],
+          },
+        ];
 
   return (
-    <>
-      <p className="bt-panel-title">{menu.title}</p>
+    <div className="bt-mega-grid">
+      {columns.map((column) => (
+        <div className="bt-mega-column" key={column.title}>
+          <Link
+            href={column.href}
+            className="bt-mega-heading"
+            onClick={onNavigate}
+          >
+            {column.title}
+          </Link>
 
-      <div className="bt-cards">
-        {menu.items.map((product) => (
-          <ProductCard
-            key={product.id}
-            product={product}
-            badge={menu.badge}
-            onNavigate={onNavigate}
-          />
-        ))}
-      </div>
+          {column.items.map((product) => (
+            <Link
+              key={product.id}
+              href={`/products/${product.id}`}
+              className="bt-mega-link"
+              onClick={onNavigate}
+            >
+              {product.name}
+              {menu.badge && discount(product) > 0 && (
+                <span className="bt-mega-discount">
+                  -{discount(product)}%
+                </span>
+              )}
+            </Link>
+          ))}
+        </div>
+      ))}
 
-      <ViewAll link={menu.viewAll} onNavigate={onNavigate} />
-    </>
+      <Link
+        href={menu.viewAll.href}
+        className="bt-mega-viewall"
+        onClick={onNavigate}
+      >
+        {menu.viewAll.label} →
+      </Link>
+    </div>
   );
 }
 
-function BrowsePanel({ onNavigate }) {
-  const [active, setActive] = useState(categories[0]?.[0] || "");
-  const items = byCategory(active).slice(0, 4);
+/* ---------- Dynamic Browse Categories mega menu ---------- */
+
+function BrowsePanel({ catalogue, onNavigate }) {
+ const availableProducts = useMemo(
+  () => catalogue.filter((product) => product.isActive),
+  [catalogue]
+);
+
+  const categories = useMemo(() => {
+    const available = [
+      ...new Set(
+        availableProducts
+          .map((product) => product.category.trim())
+          .filter(Boolean)
+      ),
+    ];
+
+    return available.sort((a, b) => {
+      const aIndex = CATEGORY_ORDER.findIndex(
+        (item) => item.toLowerCase() === a.toLowerCase()
+      );
+
+      const bIndex = CATEGORY_ORDER.findIndex(
+        (item) => item.toLowerCase() === b.toLowerCase()
+      );
+
+      if (aIndex === -1 && bIndex === -1) {
+        return a.localeCompare(b);
+      }
+
+      if (aIndex === -1) return 1;
+      if (bIndex === -1) return -1;
+
+      return aIndex - bIndex;
+    });
+  }, [availableProducts]);
+
+  const [active, setActive] = useState("");
+
+  useEffect(() => {
+    if (
+      !categories.some(
+        (category) =>
+          category.toLowerCase() === active.toLowerCase()
+      )
+    ) {
+      setActive(categories[0] || "");
+    }
+  }, [categories, active]);
+
+  const categoryProducts = useMemo(
+    () =>
+      availableProducts.filter(
+        (product) =>
+          product.category.toLowerCase() === active.toLowerCase()
+      ),
+    [availableProducts, active]
+  );
+
+  const columns = useMemo(() => {
+    const groups = new Map();
+
+    categoryProducts.forEach((product) => {
+      const brand = product.brand?.trim() || "Other Products";
+
+      if (!groups.has(brand)) {
+        groups.set(brand, []);
+      }
+
+      groups.get(brand).push(product);
+    });
+
+    return [...groups.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([brand, products]) => ({
+        title:
+          brand === "Other Products"
+            ? `More ${active}`
+            : `${brand} ${active}`,
+        brand,
+        products: products.sort((a, b) =>
+          a.name.localeCompare(b.name)
+        ),
+      }));
+  }, [categoryProducts, active]);
 
   return (
     <div className="bt-browse">
       <ul className="bt-browse-list">
-        {categories.map(([name, icon]) => (
-          <li key={name}>
+        {categories.map((category) => (
+          <li key={category}>
             <Link
-              href={shopLink({ category: name })}
-              className={name === active ? "active" : ""}
-              onMouseEnter={() => setActive(name)}
-              onFocus={() => setActive(name)}
+              href={shopLink({ category })}
+              className={
+                category.toLowerCase() === active.toLowerCase()
+                  ? "active"
+                  : ""
+              }
+              onMouseEnter={() => setActive(category)}
+              onFocus={() => setActive(category)}
               onClick={onNavigate}
             >
-              <span>{icon}</span>
-              {name}
+              <span>▦</span>
+              {category}
               <i>›</i>
             </Link>
           </li>
@@ -315,25 +478,53 @@ function BrowsePanel({ onNavigate }) {
       </ul>
 
       <div className="bt-browse-products">
-        <p className="bt-panel-title">{active}</p>
+        <p className="bt-panel-title">
+          {active || "Browse Categories"}
+        </p>
 
-        <div className="bt-cards">
-          {items.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              onNavigate={onNavigate}
-            />
-          ))}
-        </div>
+        {columns.length > 0 ? (
+          <div className="bt-cols">
+            {columns.map((column) => (
+              <div className="bt-col" key={column.brand}>
+                <Link
+                  href={shopLink({
+                    category: active,
+                    ...(column.brand !== "Other Products"
+                      ? { q: column.brand }
+                      : {}),
+                  })}
+                  className="bt-coltitle"
+                  onClick={onNavigate}
+                >
+                  {column.title}
+                </Link>
 
-        <ViewAll
-          link={{
-            label: `View all ${active}`,
-            href: shopLink({ category: active }),
-          }}
-          onNavigate={onNavigate}
-        />
+                {column.products.map((product) => (
+                  <Link
+                    key={product.id}
+                    href={`/products/${product.id}`}
+                    className="bt-subcategory-link"
+                    onClick={onNavigate}
+                  >
+                    {product.name}
+                  </Link>
+                ))}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p>No products are currently available in this category.</p>
+        )}
+
+        {active && (
+          <ViewAll
+            link={{
+              label: `View all ${active}`,
+              href: shopLink({ category: active }),
+            }}
+            onNavigate={onNavigate}
+          />
+        )}
       </div>
     </div>
   );
@@ -378,6 +569,8 @@ function NavItem({
     </div>
   );
 }
+
+/* ---------- Main navigation ---------- */
 
 const NAV = [
   { key: "Home", href: "/" },
@@ -429,7 +622,6 @@ export default function SiteHeader() {
   const [supabase] = useState(() => createClient());
   const [user, setUser] = useState(null);
   const [accountOpen, setAccountOpen] = useState(false);
-  const [authLoaded, setAuthLoaded] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -442,8 +634,6 @@ export default function SiteHeader() {
       if (!error) {
         setUser(data.session?.user ?? null);
       }
-
-      setAuthLoaded(true);
     }
 
     loadSession();
@@ -453,7 +643,6 @@ export default function SiteHeader() {
     } = supabase.auth.onAuthStateChange((_event, session) => {
       if (mounted) {
         setUser(session?.user ?? null);
-        setAuthLoaded(true);
         setAccountOpen(false);
       }
     });
@@ -484,7 +673,50 @@ export default function SiteHeader() {
   const [pinned, setPinned] = useState(false);
   const closeTimer = useRef(null);
 
-  const menus = useMemo(() => buildMenus(), []);
+  /* Live product catalogue */
+  const [catalogue, setCatalogue] = useState([]);
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function loadCatalogue() {
+      try {
+        const response = await fetch("/api/store/products", {
+          cache: "no-store",
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          throw new Error(
+            data.message || "Unable to load products"
+          );
+        }
+
+        if (mounted) {
+          setCatalogue(
+            (data.products || []).map(normalizeProduct)
+          );
+        }
+      } catch (error) {
+        console.error(
+          "Header catalogue loading failed:",
+          error
+        );
+      }
+    }
+
+    loadCatalogue();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const menus = useMemo(
+    () => buildMenus(catalogue),
+    [catalogue]
+  );
 
   /* Wishlist state */
   const wishlistRaw = useSyncExternalStore(
@@ -529,7 +761,7 @@ export default function SiteHeader() {
     };
   }, [pinned]);
 
-  /* Close the header dropdown when navigating to a different page. */
+  /* Close header dropdown when navigating to a different page. */
   useEffect(() => {
     setAccountOpen(false);
     setOpenKey(null);
@@ -690,7 +922,9 @@ export default function SiteHeader() {
                   <div className="account-dropdown">
                     <div className="account-dropdown-user">
                       <strong>My Account</strong>
-                      <small>{user.email || "Signed-in customer"}</small>
+                      <small>
+                        {user.email || "Signed-in customer"}
+                      </small>
                     </div>
 
                     <Link
@@ -701,14 +935,15 @@ export default function SiteHeader() {
                       <span>📦</span>
                       My Orders
                     </Link>
+
                     <Link
-  href="/my-addresses"
-  className="account-dropdown-link"
-  onClick={() => setAccountOpen(false)}
->
-  <span>📍</span>
-  Saved Addresses
-</Link>
+                      href="/my-addresses"
+                      className="account-dropdown-link"
+                      onClick={() => setAccountOpen(false)}
+                    >
+                      <span>📍</span>
+                      Saved Addresses
+                    </Link>
 
                     <button
                       type="button"
@@ -769,7 +1004,10 @@ export default function SiteHeader() {
                   className="bt-panel bt-panel-wide"
                   role="menu"
                 >
-                  <BrowsePanel onNavigate={closeNow} />
+                  <BrowsePanel
+                    catalogue={catalogue}
+                    onNavigate={closeNow}
+                  />
                 </div>
               )}
             </NavItem>

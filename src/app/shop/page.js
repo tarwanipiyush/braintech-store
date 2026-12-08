@@ -117,6 +117,36 @@ function getAvailableAttributes(categoryProducts) {
   return [...values].sort((a, b) => a.localeCompare(b));
 }
 
+function smoothScrollToElement(id, duration = 1400) {
+  const element = document.getElementById(id);
+  if (!element) return;
+
+  const start = window.scrollY;
+  const target = element.getBoundingClientRect().top + start;
+  const distance = target - start;
+  let startTime = null;
+
+  function animate(currentTime) {
+    if (!startTime) startTime = currentTime;
+
+    const elapsed = currentTime - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+
+    const ease =
+      progress < 0.5
+        ? 4 * progress * progress * progress
+        : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+
+    window.scrollTo(0, start + distance * ease);
+
+    if (progress < 1) {
+      requestAnimationFrame(animate);
+    }
+  }
+
+  requestAnimationFrame(animate);
+}
+
 export default function ShopPage() {
   return (
     <Suspense fallback={<div className="storefront" style={{ minHeight: "50vh" }} />}>
@@ -312,17 +342,15 @@ const [appliedMaxPrice, setAppliedMaxPrice] = useState("");
 const [filterError, setFilterError] = useState("");
 const [filtersOpen, setFiltersOpen] = useState(true);
 
-  useEffect(() => {
-    if (!hasInitialFilter) return;
+useEffect(() => {
+  if (!hasInitialFilter) return;
 
-    const timer = window.setTimeout(() => {
-      document
-        .getElementById("catalog")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 80);
+  const timer = window.setTimeout(() => {
+  smoothScrollToElement("catalog", 1400);
+  }, 300);
 
-    return () => window.clearTimeout(timer);
-  }, [hasInitialFilter]);
+  return () => window.clearTimeout(timer);
+}, [hasInitialFilter]);
 
   // Products available in the selected category, before the other filters.
   const categoryProducts = useMemo(() => {
@@ -522,19 +550,26 @@ function applyCategoryFilters() {
   setFilterError("");
 }
 
-  function chooseCategory(category) {
-    setActiveCategory(category);
-    setSearch("");
-    setWishlistOnly(false);
-    setSpecialOnly(false);
-    setProductTab("");
-    resetCategoryFilters();
+ function chooseCategory(category) {
+  setActiveCategory(category);
+  setSearch("");
+  setWishlistOnly(false);
+  setSpecialOnly(false);
+  setProductTab("");
+  resetCategoryFilters();
 
-    document
-      .getElementById("catalog")
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
+  window.history.replaceState(
+    null,
+    "",
+    category === "All Products"
+      ? "/shop"
+      : `/shop?category=${encodeURIComponent(category)}`
+  );
 
+  requestAnimationFrame(() => {
+   smoothScrollToElement("catalog", 1400);
+  });
+}
   function toggleBrand(brand) {
     setSelectedBrands((current) =>
       current.includes(brand)
@@ -745,7 +780,6 @@ return (
           </button>
         </div>
 
-      <CategoryTiles active={activeCategory} onSelect={chooseCategory} />
 </section>
 
 <HomepageBanners page="shop" placement="between_sections" />
