@@ -152,12 +152,12 @@ setActiveIndex(0);        }
       </div>
 
       <style jsx>{`
-        .homepage-banners {
-          width: 100%;
-          padding: 24px 5% 12px;
-          background: #080b12;
-        }
-
+       .homepage-banners {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 24px 5% 12px;
+  background: #080b12;
+}
         .homepage-banner-track {
           position: relative;
           width: 100%;

@@ -19,6 +19,10 @@ export const metadata = {
   description:
     "Shop gaming gear, PC components, and custom-built PCs at Brain Tech.",
 };
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+};
 
 export default function RootLayout({ children }) {
   return (
