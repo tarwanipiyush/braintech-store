@@ -117,35 +117,26 @@ function getAvailableAttributes(categoryProducts) {
   return [...values].sort((a, b) => a.localeCompare(b));
 }
 
-function smoothScrollToElement(id, duration = 1400) {
+
+function smoothScrollToElement(id) {
   const element = document.getElementById(id);
   if (!element) return;
 
-  const start = window.scrollY;
-  const target = element.getBoundingClientRect().top + start;
-  const distance = target - start;
-  let startTime = null;
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      const top =
+        element.getBoundingClientRect().top +
+        window.scrollY -
+        20;
 
-  function animate(currentTime) {
-    if (!startTime) startTime = currentTime;
-
-    const elapsed = currentTime - startTime;
-    const progress = Math.min(elapsed / duration, 1);
-
-    const ease =
-      progress < 0.5
-        ? 4 * progress * progress * progress
-        : 1 - Math.pow(-2 * progress + 2, 3) / 2;
-
-    window.scrollTo(0, start + distance * ease);
-
-    if (progress < 1) {
-      requestAnimationFrame(animate);
-    }
-  }
-
-  requestAnimationFrame(animate);
+      window.scrollTo({
+        top: Math.max(0, top),
+        behavior: "smooth",
+      });
+    });
+  });
 }
+
 
 export default function ShopPage() {
   return (
@@ -566,9 +557,7 @@ function applyCategoryFilters() {
       : `/shop?category=${encodeURIComponent(category)}`
   );
 
-  requestAnimationFrame(() => {
-   smoothScrollToElement("catalog", 1400);
-  });
+  smoothScrollToElement("catalog");
 }
   function toggleBrand(brand) {
     setSelectedBrands((current) =>
